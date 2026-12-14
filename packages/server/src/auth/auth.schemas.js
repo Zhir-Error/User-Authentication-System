@@ -6,15 +6,20 @@ const emailSchema = z.string()
   .max(254)
   .transform((value) => value.toLowerCase());
 
-const passwordByteLimit = z.string().refine(
-  (value) => Buffer.byteLength(value, "utf8") <= 72,
-  "Password must not exceed 72 UTF-8 bytes."
+function enforceBcryptByteLimit(schema) {
+  return schema.refine(
+    (value) => Buffer.byteLength(value, "utf8") <= 72,
+    "Password must not exceed 72 UTF-8 bytes."
+  );
+}
+
+const registrationPasswordSchema = enforceBcryptByteLimit(
+  z.string().min(12, "Use at least 12 characters.")
 );
 
-const registrationPasswordSchema = passwordByteLimit
-  .min(12, "Use at least 12 characters.");
-
-const loginPasswordSchema = passwordByteLimit.min(1).max(72);
+const loginPasswordSchema = enforceBcryptByteLimit(
+  z.string().min(1).max(72)
+);
 
 export const registerSchema = z.object({
   name: z.string().trim().min(2).max(60),
