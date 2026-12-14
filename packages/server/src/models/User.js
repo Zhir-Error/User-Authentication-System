@@ -15,8 +15,7 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
       maxlength: 254,
-      unique: true,
-      index: true
+      unique: true
     },
     passwordHash: {
       type: String,
@@ -43,7 +42,5 @@ const userSchema = new mongoose.Schema(
     }
   }
 );
-
-userSchema.index({ email: 1 }, { unique: true });
 
 export const User = mongoose.models.User || mongoose.model("User", userSchema);
