@@ -1,0 +1,18 @@
+{
+  "name": "aster-id-authentication",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": ["packages/client", "packages/server"],
+  "scripts": {
+    "dev": "concurrently -k -n SERVER,CLIENT -c auto \"npm run dev --workspace @aster/server\" \"npm run dev --workspace @aster/client\"",
+    "start": "npm run start --workspace @aster/server",
+    "test": "npm test --workspace @aster/server",
+    "build": "npm run build --workspace @aster/client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}
