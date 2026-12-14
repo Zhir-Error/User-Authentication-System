@@ -9,6 +9,8 @@ import {
 } from "./token.js";
 import { requireSameOrigin } from "../middleware/requireSameOrigin.js";
 
+const dummyPasswordHash = bcrypt.hash("Aster ID timing guard", env.BCRYPT_ROUNDS);
+
 function safeUser(user) {
   return {
     id: String(user._id),
@@ -70,18 +72,12 @@ export function createAuthRouter(UserModel, authenticate, { enableRateLimit = tr
     const user = await UserModel.findOne({ email: input.email })
       .select("+passwordHash +sessionVersion");
 
-    if (!user) {
-      return res.status(401).json({
-        error: {
-          code: "INVALID_CREDENTIALS",
-          message: "The email or password is incorrect."
-        }
-      });
-    }
+    // Use a dummy hash when the email is unknown so both failure paths perform
+    // a bcrypt comparison instead of returning immediately for unknown users.
+    const hashToCompare = user?.passwordHash ?? await dummyPasswordHash;
+    const passwordMatches = await bcrypt.compare(input.password, hashToCompare);
 
-    const passwordMatches = await bcrypt.compare(input.password, user.passwordHash);
-
-    if (!passwordMatches) {
+    if (!user || !passwordMatches) {
       return res.status(401).json({
         error: {
           code: "INVALID_CREDENTIALS",
