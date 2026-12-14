@@ -15,37 +15,14 @@ export function createAuthenticate(UserModel) {
       });
     }
 
+    let payload;
+
     try {
-      const payload = jwt.verify(token, env.JWT_SECRET, {
+      payload = jwt.verify(token, env.JWT_SECRET, {
         algorithms: ["HS256"],
         issuer: "aster-id-api",
         audience: "aster-id-web"
       });
-
-      if (!payload || typeof payload !== "object" || typeof payload.sub !== "string") {
-        throw new Error("Invalid token claims.");
-      }
-
-      const user = await UserModel.findById(payload.sub).select("+sessionVersion");
-
-      if (!user || user.sessionVersion !== payload.sessionVersion) {
-        return res.status(401).json({
-          error: {
-            code: "SESSION_INVALID",
-            message: "Your session has expired. Please sign in again."
-          }
-        });
-      }
-
-      req.authUser = {
-        id: String(user._id),
-        name: user.name,
-        email: user.email,
-        createdAt: user.createdAt,
-        sessionVersion: user.sessionVersion
-      };
-
-      return next();
     } catch {
       return res.status(401).json({
         error: {
@@ -54,5 +31,37 @@ export function createAuthenticate(UserModel) {
         }
       });
     }
+
+    if (!payload || typeof payload !== "object" || typeof payload.sub !== "string") {
+      return res.status(401).json({
+        error: {
+          code: "SESSION_INVALID",
+          message: "Your session is invalid or has expired. Please sign in again."
+        }
+      });
+    }
+
+    // Let database failures reach Express error handling instead of disguising
+    // an infrastructure problem as an invalid user session.
+    const user = await UserModel.findById(payload.sub).select("+sessionVersion");
+
+    if (!user || user.sessionVersion !== payload.sessionVersion) {
+      return res.status(401).json({
+        error: {
+          code: "SESSION_INVALID",
+          message: "Your session has expired. Please sign in again."
+        }
+      });
+    }
+
+    req.authUser = {
+      id: String(user._id),
+      name: user.name,
+      email: user.email,
+      createdAt: user.createdAt,
+      sessionVersion: user.sessionVersion
+    };
+
+    return next();
   };
 }
