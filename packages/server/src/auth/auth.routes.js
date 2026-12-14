@@ -22,23 +22,23 @@ function safeUser(user) {
 
 export function createAuthRouter(UserModel, authenticate, { enableRateLimit = true } = {}) {
   const router = Router();
-
-  if (enableRateLimit) {
-    router.use(rateLimit({
-      windowMs: 15 * 60 * 1000,
-      limit: 8,
-      standardHeaders: "draft-8",
-      legacyHeaders: false,
-      message: {
-        error: {
-          code: "AUTH_RATE_LIMITED",
-          message: "Too many authentication attempts. Please try again later."
+  const authAttemptLimiter = enableRateLimit
+    ? rateLimit({
+        windowMs: 15 * 60 * 1000,
+        limit: 8,
+        skipSuccessfulRequests: true,
+        standardHeaders: "draft-8",
+        legacyHeaders: false,
+        message: {
+          error: {
+            code: "AUTH_RATE_LIMITED",
+            message: "Too many authentication attempts. Please try again later."
+          }
         }
-      }
-    }));
-  }
+      })
+    : (_req, _res, next) => next();
 
-  router.post("/register", requireSameOrigin, async (req, res) => {
+  router.post("/register", authAttemptLimiter, requireSameOrigin, async (req, res) => {
     const input = registerSchema.parse(req.body);
 
     const existingUser = await UserModel.findOne({ email: input.email }).select("_id");
@@ -67,13 +67,12 @@ export function createAuthRouter(UserModel, authenticate, { enableRateLimit = tr
     });
   });
 
-  router.post("/login", requireSameOrigin, async (req, res) => {
+  router.post("/login", authAttemptLimiter, requireSameOrigin, async (req, res) => {
     const input = loginSchema.parse(req.body);
     const user = await UserModel.findOne({ email: input.email })
       .select("+passwordHash +sessionVersion");
 
-    // Use a dummy hash when the email is unknown so both failure paths perform
-    // a bcrypt comparison instead of returning immediately for unknown users.
+    // Unknown emails still incur a bcrypt comparison to reduce timing differences.
     const hashToCompare = user?.passwordHash ?? await dummyPasswordHash;
     const passwordMatches = await bcrypt.compare(input.password, hashToCompare);
 
