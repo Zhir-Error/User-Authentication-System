@@ -28,7 +28,7 @@ export function AuthForm({ mode, onModeChange, onAuthenticated }) {
         ? await authApi.register({ name: name.trim(), email: email.trim(), password })
         : await authApi.login({ email: email.trim(), password });
 
-      onAuthenticated(response.data.user);
+      await onAuthenticated(response.data.user);
     } catch (requestError) {
       setError(requestError.message || "Unable to complete your request.");
     } finally {
