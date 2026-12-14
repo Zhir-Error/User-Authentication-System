@@ -152,7 +152,7 @@ export function AuthForm({ mode, onModeChange, onAuthenticated }) {
 
       <div className="card-footnote">
         <span className="tiny-lock" aria-hidden="true">⌑</span>
-        <span>Your session is encrypted and protected by a secure, HttpOnly cookie.</span>
+        <span>Your session is held in an HttpOnly cookie and verified by the server.</span>
       </div>
 
       <p className="mode-prompt">
