@@ -48,6 +48,18 @@ test("registration, login, protected access, and logout work securely", async ()
   assert.equal(unauthenticated.status, 401);
   assert.equal(unauthenticated.body.error.code, "AUTHENTICATION_REQUIRED");
 
+  const oversizedUtf8Password = await request(app)
+    .post("/api/auth/register")
+    .set("Origin", process.env.CLIENT_ORIGIN)
+    .send({
+      name: displayName,
+      email,
+      password: "😀".repeat(19)
+    });
+
+  assert.equal(oversizedUtf8Password.status, 400);
+  assert.equal(oversizedUtf8Password.body.error.code, "VALIDATION_ERROR");
+
   const registration = await agent
     .post("/api/auth/register")
     .set("Origin", process.env.CLIENT_ORIGIN)
@@ -58,6 +70,7 @@ test("registration, login, protected access, and logout work securely", async ()
   assert.equal(registration.body.data.user.email, email);
   assert.equal("passwordHash" in registration.body.data.user, false);
   assert.equal("sessionVersion" in registration.body.data.user, false);
+  assert.equal("token" in registration.body.data, false);
 
   const cookieHeader = registration.headers["set-cookie"]?.[0];
   assert.ok(cookieHeader, "registration should set a session cookie");
@@ -86,6 +99,15 @@ test("registration, login, protected access, and logout work securely", async ()
 
   assert.equal(wrongLogin.status, 401);
   assert.equal(wrongLogin.body.error.code, "INVALID_CREDENTIALS");
+
+  const unknownLogin = await request(app)
+    .post("/api/auth/login")
+    .set("Origin", process.env.CLIENT_ORIGIN)
+    .send({ email: "unknown." + randomUUID() + "@example.test", password });
+
+  assert.equal(unknownLogin.status, 401);
+  assert.equal(unknownLogin.body.error.code, wrongLogin.body.error.code);
+  assert.equal(unknownLogin.body.error.message, wrongLogin.body.error.message);
 
   const currentUser = await agent.get("/api/auth/me");
   assert.equal(currentUser.status, 200);
@@ -120,6 +142,10 @@ test("registration, login, protected access, and logout work securely", async ()
 
   assert.equal(revokedCookie.status, 401);
   assert.equal(revokedCookie.body.error.code, "SESSION_INVALID");
+
+  const secondSessionAfterLogout = await loginAgent.get("/api/private/account");
+  assert.equal(secondSessionAfterLogout.status, 401);
+  assert.equal(secondSessionAfterLogout.body.error.code, "SESSION_INVALID");
 
   const clearedAgent = await agent.get("/api/auth/me");
   assert.equal(clearedAgent.status, 401);
