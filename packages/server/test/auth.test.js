@@ -134,7 +134,7 @@ test("registration, login, protected access, and logout work securely", async ()
 
   assert.equal(logout.status, 200);
   assert.equal(logout.body.data.signedOut, true);
-  assert.match(logout.headers["set-cookie"]?.[0] || "", /Max-Age=0/i);
+  assert.match(logout.headers["set-cookie"]?.[0] || "", /Expires=Thu, 01 Jan 1970/i);
 
   const revokedCookie = await request(app)
     .get("/api/private/account")
