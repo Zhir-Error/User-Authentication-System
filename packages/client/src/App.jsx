@@ -254,7 +254,10 @@ export default function App() {
         const privateResponse = await authApi.privateAccount(controller.signal);
         setAccount(privateResponse.data);
       } catch (error) {
-        if (error.name !== "AbortError" && error.status !== 401) {
+        if (error.name !== "AbortError" && error.status === 401) {
+          setUser(null);
+          setAccount(null);
+        } else if (error.name !== "AbortError") {
           setStartingError(error.message || "The authentication service is unavailable.");
         }
       } finally {
@@ -271,6 +274,7 @@ export default function App() {
   async function handleAuthenticated(nextUser) {
     setUser(nextUser);
     setActionError("");
+    setStartingError("");
 
     try {
       const response = await authApi.privateAccount();
@@ -322,7 +326,7 @@ export default function App() {
         account={account}
         onSignOut={handleSignOut}
         signingOut={signingOut}
-        error={actionError}
+        error={actionError || startingError}
       />
     );
   }
